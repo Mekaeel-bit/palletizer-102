@@ -213,7 +213,17 @@ class Palletizer(Generic, EasyResource):  # noqa: F405  (Generic comes from the 
         if verb == "place":
             return {"slot": await self.place()}
         if verb == "pack":
-            return {"pack": await self.pack()}
+            return {"placed": await self.pack()}
+        # autopack: place while there is room, swap full trays.
+        if verb == "autopack":
+            max_boxes_to_pack = command.get("max_boxes_to_pack")
+            if max_boxes_to_pack is not None:
+                try:
+                    max_boxes_to_pack = int(max_boxes_to_pack)
+                except (TypeError, ValueError):
+                    return {"error": "max_boxes_to_pack must be a number"}
+            return await self.autopack(max_boxes_to_pack)
+        
         # Anything unrouted gets an answer and a log line, never a stack trace.
         self.logger.warning(f"unknown command: {verb}")
         return {"error": f"unknown command: {verb}"}
@@ -309,7 +319,6 @@ class Palletizer(Generic, EasyResource):  # noqa: F405  (Generic comes from the 
         await self.show_box(seq, x, y, z_box)
         self.placed.append((x, y, z_box))
         return seq
-        raise NotImplementedError("implement me")
 
     async def pack(self):
         """Pack the whole pallet, answer with the count."""
@@ -321,8 +330,27 @@ class Palletizer(Generic, EasyResource):  # noqa: F405  (Generic comes from the 
 
         # Report the count, the answer a caller reads.
         return len(self.placed)
-        raise NotImplementedError("implement me")
+    async def autopack(self, max_boxes_to_pack=None):
+        """The loop: place while there is room, swap a full tray, stop at
+        max_boxes_to_pack."""
+        boxes_per_pallet = self.columns * self.rows * self.layers
 
+        if max_boxes_to_pack is None:
+            max_boxes_to_pack = boxes_per_pallet
+
+        placed = 0
+        while placed < max_boxes_to_pack:
+                if not await self.pallet_has_room():
+                    await self.swap_tray()
+                    continue
+
+
+                await self.place()
+                placed += 1
+
+        result = {"Number Packed": placed, "Max Boxes": max_boxes_to_pack}
+        self.logger.info(f"autopack: {result}")
+        return result
     # --------------------------------------------------------------- motion
 
     async def move_gripper(self, pose, obstacles=None):
@@ -339,7 +367,6 @@ class Palletizer(Generic, EasyResource):  # noqa: F405  (Generic comes from the 
             extra={"timeout": 15.0},
             timeout=120,
         ))
-
     def obstacles(self, held=False):
         """Build the planner's obstacle set from the placed boxes.
 
@@ -363,7 +390,6 @@ class Palletizer(Generic, EasyResource):  # noqa: F405  (Generic comes from the 
         if held:
             obs.append(cuboid("held", GRIPPER, 0, 0, self.box_h / 2))
         return WorldState(obstacles=obs) if obs else None
-
     # ------------------------------------------------------- pattern geometry
 
     def place_pose(self, i, cx, cy, top):
