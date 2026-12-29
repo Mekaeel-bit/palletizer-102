@@ -9,7 +9,7 @@
     }
   ],
   "visibility": "private",
-  "url": "",
+  "url": "https://github.com/Mekaeel-bit/palletizer-102",
   "description": "Modular generic service: palletizer, places boxes",
   "markdown_link": "README.md",
   "entrypoint": "dist/main",
