@@ -46,8 +46,11 @@ This model is driven through `DoCommand`. Every command names its verb with the 
 | `status` | Reports the resources it resolved | `{ "resources": {...}, "boxes_packed": <int> }` |
 | `clear` | Empties the pallet, the scene, and the record | `{ "cleared": true }` |
 | `pick` | Picks the next box off the pick-station | `{ "picked": true }` |
-| `place` | Places the held box in the next slot | `{ "slot": <int> }` |
+| `place` | Picks the next box and places it in the next slot | `{ "slot": <int> }` |
 | `pack` | Packs the whole pattern, from empty | `{ "placed": <int> }` |
+| `autopack` | Places while there is room and swaps full trays, up to `max_boxes_to_pack` | `{ "Number Packed": <int>, "Max Boxes": <int> }` |
+
+`autopack` accepts an optional `max_boxes_to_pack`. When it is omitted, the limit is one full pallet (`columns × rows × layers`). A value that cannot be converted to an integer answers `{ "error": "max_boxes_to_pack must be a number" }`.
 
 An unrecognized verb answers `{ "error": "unknown command: <verb>" }`.
 
@@ -56,5 +59,14 @@ An unrecognized verb answers `{ "error": "unknown command: <verb>" }`.
 ```json
 {
   "command": "pack"
+}
+```
+
+Autopack with a box limit:
+
+```json
+{
+  "command": "autopack",
+  "max_boxes_to_pack": 8
 }
 ```
